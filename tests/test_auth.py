@@ -4,6 +4,7 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 from io import StringIO
 import json
 import os
@@ -371,6 +372,93 @@ class AuthTests(unittest.TestCase):
                     )
             self.assertEqual([r.status_code for r in asyncio.run(forbidden())], [403, 403])
             collector.assert_not_called()
+
+
+class DevelopmentTokenTests(unittest.TestCase):
+    def setUp(self):
+        self.sessions, _, self.admin_headers = prepare_auth(self, ["aiops"])
+        with self.sessions.begin() as session:
+            operator = User(username="dev-operator", password_hash=test_password_hash(), role="operator",
+                            allowed_namespaces=["aiops"])
+            session.add(operator)
+            session.flush()
+            self.user_id = operator.id
+        logs = self.enterContext(TemporaryDirectory(prefix="dev-token-logs-"))
+        self.enterContext(patch.dict(os.environ, {"AIOPS_LOG_DIR": logs, "AIOPS_KUBERNETES_MODE": "kubeconfig"}))
+        self.enterContext(patch("backend.core.lifespan.load_dotenv"))
+        self.enterContext(patch("backend.core.lifespan.create_graph"))
+        self.token = "aiops_dev_" + "A" * 43
+        self.token_headers = {"Authorization": f"Bearer {self.token}"}
+        self.token_settings = {
+            "AIOPS_DEV_TOKEN_SHA256": sha256(self.token.encode("ascii")).hexdigest(),
+            "AIOPS_DEV_TOKEN_USER_ID": str(self.user_id),
+        }
+
+    def test_token_survives_restarts_and_can_be_rotated_or_removed(self):
+        with patch.dict(os.environ, self.token_settings):
+            for _ in range(2):
+                with TestClient(app, headers=self.token_headers) as client:
+                    response = client.get("/auth/me")
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.json()["id"], str(self.user_id))
+        replacement = "aiops_dev_" + "B" * 42 + "A"
+        new_digest = sha256(replacement.encode("ascii")).hexdigest()
+        with patch.dict(os.environ, {**self.token_settings, "AIOPS_DEV_TOKEN_SHA256": new_digest}):
+            with TestClient(app, headers=self.token_headers) as client:
+                self.assertEqual(client.get("/auth/me").status_code, 401)
+                self.assertEqual(client.get("/auth/me", headers={"Authorization": f"Bearer {replacement}"}).status_code, 200)
+        with TestClient(app, headers=self.token_headers) as client:
+            self.assertEqual(client.get("/auth/me").status_code, 401)
+            self.assertEqual(client.get("/auth/me", headers={"Authorization": f"Bearer {replacement}"}).status_code, 401)
+
+    def test_token_uses_current_namespace_role_and_account_status(self):
+        with patch.dict(os.environ, self.token_settings), TestClient(app, headers=self.token_headers) as client:
+            user_url = f"/users/{self.user_id}"
+            evidence_url = "/api/v1/pods/aiops/demo/evidence"
+            with patch("backend.evidence.routes.collect_pod_evidence", return_value=evidence_report()) as collector:
+                self.assertEqual(client.get(evidence_url).status_code, 200)
+                update = client.patch(user_url, headers=self.admin_headers, json={"allowed_namespaces": ["other"]})
+                self.assertEqual(update.status_code, 200)
+                self.assertEqual(client.get(evidence_url).status_code, 403)
+                collector.assert_called_once()
+            self.assertEqual(client.get("/users").status_code, 403)
+            self.assertEqual(client.patch(user_url, headers=self.admin_headers, json={"role": "admin"}).status_code, 200)
+            self.assertEqual(client.get("/users").status_code, 200)
+            self.assertEqual(client.patch(user_url, headers=self.admin_headers, json={"is_active": False}).status_code, 200)
+            self.assertEqual(client.get("/auth/me").status_code, 401)
+            with self.sessions.begin() as session:
+                session.delete(session.get(User, self.user_id))
+            self.assertEqual(client.get("/auth/me").status_code, 401)
+
+    def test_jwt_login_and_expiry_still_apply_when_development_token_is_enabled(self):
+        with patch.dict(os.environ, self.token_settings), TestClient(app) as client:
+            response = client.post("/auth/token", data={"username": "dev-operator", "password": TEST_PASSWORD})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["expires_in"], 900)
+            token = response.json()["access_token"]
+            self.assertEqual(client.get("/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code, 200)
+            settings = AuthSettings.from_env()
+            claims = jwt.decode(token, settings.secret, algorithms=["HS256"],
+                                issuer=settings.issuer, audience=settings.audience)
+            for invalid_claims in [dict(claims, exp=claims["iat"] - 1),
+                                   {key: value for key, value in claims.items() if key != "exp"}]:
+                invalid = jwt.encode(invalid_claims, settings.secret, algorithm="HS256")
+                response = client.get("/auth/me", headers={"Authorization": f"Bearer {invalid}"})
+                self.assertEqual(response.status_code, 401)
+                self.assertEqual(response.headers["www-authenticate"], "Bearer")
+
+    def test_startup_rejects_invalid_or_in_cluster_configuration(self):
+        cases = [
+            ({"AIOPS_DEV_TOKEN_SHA256": self.token_settings["AIOPS_DEV_TOKEN_SHA256"]}, "Set both"),
+            ({"AIOPS_DEV_TOKEN_USER_ID": str(self.user_id)}, "Set both"),
+            ({**self.token_settings, "AIOPS_DEV_TOKEN_SHA256": "x" * 64}, "hexadecimal"),
+            ({**self.token_settings, "AIOPS_DEV_TOKEN_USER_ID": "unknown"}, "account UUID"),
+            ({**self.token_settings, "AIOPS_KUBERNETES_MODE": "incluster"}, "in-cluster mode"),
+        ]
+        for env, message in cases:
+            with self.subTest(message=message), patch.dict(os.environ, env), self.assertRaisesRegex(ValueError, message):
+                with TestClient(app):
+                    pass
 
 
 class ToolAuthorizationTests(unittest.TestCase):

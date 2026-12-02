@@ -40,6 +40,7 @@ TEXT_PATTERNS = (
     (re.compile(r"\$argon2(?:id|i|d)\$[^\s\"'<>]+"), REDACTED),
     (PEM_BLOCK, REDACTED),
     (re.compile(r"\b(?:Bearer|Basic)[ \t]+[A-Za-z0-9._~+/=-]+", re.I), REDACTED),
+    (re.compile(r"aiops_dev_[A-Za-z0-9_-]{43}"), REDACTED),
     (re.compile(r"(\b[a-z][a-z0-9+.-]*://)[^\s/@]+@", re.I), r"\1[REDACTED]@"),
     (re.compile(r"\b(?:gsk_|sk-|AKIA|ASIA|gh[pousr]_|github_pat_|xox[baprs]-)[A-Za-z0-9_-]{12,}\b"), REDACTED),
     (re.compile(r"\bAIza[A-Za-z0-9_-]{35}\b"), REDACTED),

@@ -133,6 +133,10 @@ loads the current account from the database, so disabling an account, changing
 its role or removing a namespace takes effect on its next request, even with an
 existing unexpired token. Deleting an account also invalidates its token.
 
+Local FastAPI can also accept an optional
+[non-expiring development token](local-development.md#use-a-non-expiring-development-token)
+that uses the same account and authorization checks.
+
 | Access | Admin | Operator | Anonymous |
 | --- | --- | --- | --- |
 | `/health` | Yes | Yes | Yes |

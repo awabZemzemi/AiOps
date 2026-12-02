@@ -33,6 +33,8 @@ def prepare_auth(testcase, namespaces=None):
         "AIOPS_ACCESS_TOKEN_MINUTES": "15",
         "LANGSMITH_TRACING": "false", "LANGCHAIN_TRACING_V2": "false",
     }))
+    os.environ.pop("AIOPS_DEV_TOKEN_SHA256", None)
+    os.environ.pop("AIOPS_DEV_TOKEN_USER_ID", None)
     command.upgrade(Config(str(Path(__file__).resolve().parents[1] / "alembic.ini")), "head")
     engine = make_engine(os.environ["AIOPS_DATABASE_URL"])
     testcase.addCleanup(engine.dispose)

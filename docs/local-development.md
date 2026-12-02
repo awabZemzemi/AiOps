@@ -47,6 +47,39 @@ Open http://127.0.0.1:8005/docs or http://127.0.0.1:8005/health. Follow the
 [account bootstrap and API guide](authentication.md#first-admin) for access.
 Use either local Uvicorn or a Kubernetes port-forward on port 8005, not both.
 
+## Use a non-expiring development token
+
+For local FastAPI on `127.0.0.1`, you can configure one reusable bearer token.
+Use an existing development account with the role and namespaces you need.
+Before adding the token settings, log in as that account and copy its `id` from the
+[`GET /auth/me` response](authentication.md#api-examples).
+
+Generate a token and print its SHA-256 hash from the repository root.
+
+```bash
+DEV_TOKEN=$(uv run --locked python -c 'from secrets import token_urlsafe; print("aiops_dev_" + token_urlsafe(32))')
+printf '%s' "$DEV_TOKEN" | uv run --locked python -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())'
+```
+
+Set `AIOPS_DEV_TOKEN_SHA256` to the printed hash and `AIOPS_DEV_TOKEN_USER_ID`
+to the account UUID in your local `.env`. FastAPI requires both settings when
+either is present. Restart FastAPI and verify the token from the same shell,
+using the port you passed to Uvicorn.
+
+```bash
+printf 'Authorization: Bearer %s\n' "$DEV_TOKEN" |
+  curl -fsS --header @- http://127.0.0.1:8000/auth/me
+```
+
+If you need the raw token for an API client, run `printf '%s\n' "$DEV_TOKEN"`
+in a private terminal and save the value in the client's secret storage. Run
+`unset DEV_TOKEN` when finished. Keep the raw token out of `.env`, Git, and logs.
+
+To revoke it, remove both settings from `.env` and the process environment, then
+restart FastAPI. To rotate it, generate a new token, replace the hash, and
+restart. Disabling the account blocks the token on its next request. Kubernetes
+in-cluster mode rejects development token configuration at startup.
+
 ## Collect evidence without the model
 
 The CLI requires exported Kubernetes settings; it does not load `.env` itself:

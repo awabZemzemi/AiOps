@@ -1,6 +1,9 @@
-"""Argon2id passwords and strictly validated short-lived JWTs."""
+"""Argon2id passwords, short-lived JWTs, and local development tokens."""
 
 from datetime import datetime, timedelta, timezone
+import hashlib
+import hmac
+import re
 from uuid import UUID
 
 from argon2 import PasswordHasher, Type
@@ -34,6 +37,15 @@ def create_token(user_id: UUID, settings: AuthSettings) -> str:
 
 
 def token_subject(token: str, settings: AuthSettings) -> UUID:
+    if token.startswith("aiops_dev_"):
+        dev_token = settings.dev_token
+        if dev_token is None or re.fullmatch(r"aiops_dev_[A-Za-z0-9_-]{43}", token) is None:
+            raise ValueError("Invalid development token.")
+        digest = hashlib.sha256(token.encode("ascii")).digest()
+        if not hmac.compare_digest(digest, dev_token.digest):
+            raise ValueError("Invalid development token.")
+        return dev_token.user_id
+
     claims = jwt.decode(token, settings.secret, algorithms=[ALGORITHM],
                         issuer=settings.issuer, audience=settings.audience,
                         options={"require": ["sub", "exp", "iat", "nbf", "iss", "aud"]})

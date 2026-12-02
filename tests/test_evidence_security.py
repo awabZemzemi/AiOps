@@ -30,6 +30,7 @@ EVIDENCE_URL = "/api/v1/pods/aiops/demo/evidence"
 
 class EvidencePolicyTests(unittest.TestCase):
     def test_text_rules_keep_diagnostic_context(self):
+        development_token = "aiops_dev_" + "A" * 43
         inputs = {
             'db password="demo words"; upstream orders.svc.cluster.local 10.0.0.42': ("demo words",),
             "postgres://demo-login:demo-pass@db.example.com/main?token=demo-query": (
@@ -38,6 +39,7 @@ class EvidencePolicyTests(unittest.TestCase):
             "Authorization: Bearer demo-bearer; eyJdemo.demo.demo sk-demo-api-key-000": (
                 "demo-bearer", "eyJdemo.demo.demo", "sk-demo-api-key-000",
             ),
+            f"Unexpected credential {development_token} in logs": (development_token,),
             "Contact demo@example.invalid or +1 202-555-0101": ("demo@example.invalid", "202-555-0101"),
             "-----BEGIN PRIVATE KEY-----\ndemo-pem-a\ndemo-pem-b\n-----END PRIVATE KEY-----": (
                 "demo-pem-a", "demo-pem-b",
