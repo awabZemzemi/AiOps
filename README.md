@@ -7,7 +7,7 @@ The agent provides evidence-backed findings and suggests next steps. It does not
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
     Operator["Operator"] -->|HTTP Request| API["FastAPI API"]
 
     API --> Auth["Authentication & Authorization"]
