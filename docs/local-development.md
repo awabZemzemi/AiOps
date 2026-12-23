@@ -47,8 +47,9 @@ configuration. The graph is built once. `/health` performs no cluster/model call
 Kubernetes credentials are checked when collection is requested. Missing/invalid
 credential configuration fails closed, and expired tokens require renewal.
 
-Open http://127.0.0.1:8005/docs or http://127.0.0.1:8005/health. Follow the
-[account bootstrap and API guide](authentication.md#first-admin) for access.
+Open the [workspace](http://127.0.0.1:8005/) and sign in with an application account.
+Follow the [account bootstrap guide](authentication.md#first-admin) if the database is empty.
+The [API docs](http://127.0.0.1:8005/docs) and [health check](http://127.0.0.1:8005/health) are also available.
 Use either local Uvicorn or a Kubernetes port-forward on port 8005, not both.
 
 ## Use a non-expiring development token

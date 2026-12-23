@@ -64,11 +64,19 @@ You'll need Python 3.12, uv, and a Kubernetes cluster. If you need a local clust
    uv run --locked uvicorn backend.main:app --host 127.0.0.1 --port 8005 --no-access-log
    ```
 
-3. [Create the first admin and sign in](docs/authentication.md#first-admin), then open the [interactive API docs](http://127.0.0.1:8005/docs).
+3. [Create the first admin](docs/authentication.md#first-admin) if the database is empty, then sign in at [http://127.0.0.1:8005/](http://127.0.0.1:8005/). FastAPI serves the workspace directly. No frontend build is required. The [interactive API docs](http://127.0.0.1:8005/docs) remain available.
 
    Try a question like:
 
    `Why is Pod checkout-abc restarting in the aiops namespace?`
+
+## Using the workspace
+
+- **Investigate** runs one independent question in the selected namespace. Press Send or Enter to submit a question to the configured model. Use Shift+Enter for a new line. Expand the answer details to see tool calls and timing when available.
+- **Pods** lists up to 100 Pods in the selected namespace. Search filters the loaded list. Open a Pod to inspect its containers, logs, events, and metrics. **Investigate with AI** fills in a question for you to review. Only submitting the question uses Wiro.
+- **Users** lets admins create accounts, grant namespace access, change roles, and disable accounts.
+
+The browser keeps the access token, drafts, and answers in memory. Reloading the page, signing out, or reaching session expiry clears them.
 
 ## Deploy or try the lab
 

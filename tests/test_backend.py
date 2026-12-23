@@ -267,6 +267,16 @@ class BackendTests(PrivateLogTests):
             self.graph.astream.assert_called_once()
         self.factory.assert_called_once_with()
 
+    def test_workspace_is_public_and_serves_local_assets(self):
+        response = self.client.get("/", headers={"Authorization": ""})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("default-src 'self'", response.headers["Content-Security-Policy"])
+        for asset in ("/ui/app.js", "/ui/styles.css", "/ui/mark.svg"):
+            self.assertIn(asset, response.text)
+            self.assertEqual(self.client.get(asset).status_code, 200)
+        self.assertEqual(self.client.get("/ui/../main.py").status_code, 404)
+        self.graph.astream.assert_not_called()
+
     @patch("backend.evidence.routes.list_pods")
     def test_pod_listing_checks_access_before_collection(self, collect):
         path = "/api/v1/pods/"

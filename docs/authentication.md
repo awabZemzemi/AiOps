@@ -35,7 +35,8 @@ kubectl --context kind-sentinelops -n aiops-system exec -it \
 ```
 
 There is no default account. Bootstrap works only with an empty users table.
-Create subsequent accounts through the authenticated Admin-only API below.
+Create subsequent accounts from **Users** in the [local workspace](http://127.0.0.1:8005/)
+or through the authenticated Admin-only API below.
 
 The bootstrap prompts twice using `getpass`; passwords never enter command-line
 arguments. It refuses terminals without hidden input, accepts nonempty Admin
@@ -139,10 +140,17 @@ that uses the same account and authorization checks.
 
 | Access | Admin | Operator | Anonymous |
 | --- | --- | --- | --- |
+| Workspace shell and assets (`/`, `/ui/`) | Yes | Yes | Yes |
 | `/health` | Yes | Yes | Yes |
 | `/auth/me` | Own identity | Own identity | 401 |
 | `POST /users`, `GET /users`, `PATCH /users/{user_id}` | Yes | 403 | 401 |
-| Agent and evidence endpoints | Explicitly allowed namespaces | Explicitly allowed namespaces | 401 |
+| Agent, Pod listing and evidence endpoints | Explicitly allowed namespaces | Explicitly allowed namespaces | 401 |
+
+The workspace signs in with a username and password. It keeps the bearer token
+in memory until sign-out, page reload or expiry. Signing out clears the local
+session. A previously issued token remains subject to its original expiry and
+the account checks above. The Pod browser uses `GET /api/v1/pods/{namespace}`
+for summaries and requests detailed evidence only when a Pod is opened.
 
 Operators cannot self-promote or edit any account. Admins can create other
 Admins and edit their own permitted fields, subject to the last-admin guard.

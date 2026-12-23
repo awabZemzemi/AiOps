@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 860" fill="none">
+  <defs>
+    <linearGradient id="edge" x2=".88" y2=".45"><stop stop-color="#414888"/><stop offset="1" stop-color="#9a94ff"/></linearGradient>
+    <linearGradient id="top" x2=".7" y2="1"><stop stop-color="#373978"/><stop offset="1" stop-color="#1c1e41"/></linearGradient>
+    <radialGradient id="halo"><stop stop-color="#7561ff" stop-opacity=".65"/><stop offset="1" stop-color="#5544ef" stop-opacity="0"/></radialGradient>
+    <g id="pod" stroke="url(#edge)" stroke-linejoin="round">
+      <circle r="98" fill="url(#halo)" opacity=".28" stroke="none"/>
+      <path d="M-56 19 0-13 56 19 0 51Z" fill="#141532" opacity=".46"/>
+      <path d="M-45 17 0-9 45 17 0 43Z" fill="#232354"/>
+      <path d="M-45 17v5L0 48l45-26v-5L0 43Z" fill="#191938"/>
+      <path d="M-31-18 0-36 31-18 0 0Z" fill="url(#top)"/>
+      <path d="M-31-18 0 0v35l-31-18Z" fill="#141731"/>
+      <path d="M31-18 0 0v35l31-18Z" fill="#242351"/>
+      <path d="M-15-18 0-27 15-18 0-9Z" fill="#8074ef" stroke="#b6acff"/>
+      <path d="m9 13 13-7m-13 14 8-4" stroke="#a39cff" stroke-linecap="round"/>
+    </g>
+    <g id="light"><circle r="18" fill="url(#halo)"/><circle r="3" fill="#c1baff"/></g>
+    <g id="wires" stroke="#5557a2">
+      <path d="M-80 265 174 412 390 287 571 392 M-30 530l204-118 170 98v72l220 127 M174 412v-122L-20 178 M344 582 98 724-32 649"/>
+      <path opacity=".48" d="M-110 267 174 431 390 306l189 109M-30 551l204-118 152 88v71l220 127M174 412 7 508v65L-52 607 M344 582l105-60 100 58M390 287v-85L264 129 53 251l-87-50M174 290l112-65v-85M98 724v70l145 84"/>
+    </g>
+  </defs>
+  <g opacity=".72">
+    <use href="#wires" opacity=".62"/><use href="#wires" transform="translate(1440 862) scale(-1)" opacity=".62"/>
+    <use href="#pod" transform="translate(174 395)"/>
+    <use href="#pod" transform="translate(390 276) scale(.62)"/>
+    <use href="#pod" transform="translate(344 569) scale(.76)"/>
+    <use href="#pod" transform="translate(1266 433)"/>
+    <use href="#pod" transform="translate(1050 564) scale(.62)"/>
+    <use href="#pod" transform="translate(1096 267) scale(.76)"/>
+    <use href="#light" x="174" y="290"/><use href="#light" x="98" y="724"/>
+    <use href="#light" x="1266" y="572"/><use href="#light" x="1342" y="138"/>
+    <use href="#light" x="290" y="345"/><use href="#light" x="1150" y="517"/>
+  </g>
+</svg>
