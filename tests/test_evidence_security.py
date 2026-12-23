@@ -237,6 +237,14 @@ class HttpEvidenceSecurityTests(MockProviderTests):
         self.assertEqual(direct.status_code, 200)
         self.assertEqual(investigation.json()["answer"], "Diagnosis: password=[REDACTED]")
         self.assertEqual(investigation.json()["metadata"]["tools_used"], ["get_logs", "get_events"])
+        self.assertEqual(investigation.json()["metadata"]["input_tokens"], 102)
+        self.assertEqual(investigation.json()["metadata"]["output_tokens"], 28)
+        self.assertNotIn("usage_metadata", json.dumps(self.requests))
+        metadata = investigation.json()["metadata"]
+        self.assertEqual(len(metadata["model_call_ms"]), 2)
+        self.assertEqual(metadata["model_duration_ms"], sum(metadata["model_call_ms"]))
+        self.assertLessEqual(metadata["model_duration_ms"], metadata["duration_ms"])
+        self.assertNotIn("model_duration_ms", json.dumps(self.requests))
         self.assertIn("10.0.0.42", direct.text)
         self.assertEqual(len(self.requests), 2)
         tool_messages = [message for message in self.requests[1]["messages"] if message["role"] == "tool"]

@@ -72,12 +72,16 @@ async def investigate(payload: InvestigateRequest, request: Request, user: Curre
     except Exception:
         error = "investigation_failed"
     finally:
+        counters = tool_metadata(messages)
+        if status != "completed":
+            for key in ("input_tokens", "output_tokens", "model_call_ms", "model_duration_ms"):
+                counters.pop(key, None)
         metadata = InvestigationMetadata(
-            duration_ms=(perf_counter() - started) * 1000, **tool_metadata(messages),
+            duration_ms=(perf_counter() - started) * 1000, **counters,
         )
         fields = {
             "investigation_id": str(investigation_id), "status": status,
-            **metadata.model_dump(),
+            **metadata.model_dump(exclude_none=True),
         }
         if error is not None:
             log_event(operations, "investigation_error", error=True, **fields, error_type=error)
@@ -85,4 +89,4 @@ async def investigate(payload: InvestigateRequest, request: Request, user: Curre
     response = InvestigateResponse(
         investigation_id=investigation_id, status=status, answer=answer, metadata=metadata,
     )
-    return JSONResponse(status_code=status_code, content=response.model_dump(mode="json"))
+    return JSONResponse(status_code=status_code, content=response.model_dump(mode="json", exclude_none=True))

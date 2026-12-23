@@ -98,6 +98,21 @@ class AgentWorkflowTests(unittest.TestCase):
         for collector in self.collectors.values():
             collector.assert_not_called()
 
+    def test_local_model_timing_excludes_time_between_turns(self):
+        from backend.investigations.telemetry import tool_metadata
+
+        first = tool_request("list_pods", self.args["list_pods"], "list")
+        first.response_metadata = {"model_duration_ms": 999999, "provider": "untrusted"}
+        with patch("agent.graph.create_model") as factory, \
+             patch("agent.graph.perf_counter", side_effect=[1, 1.125, 10, 10.25]):
+            factory.return_value.invoke.side_effect = [first, AIMessage(content="Done.")]
+            result = create_graph().invoke({"messages": [HumanMessage(content="Check aiops")]}, context=self.context)
+        meta = tool_metadata(result["messages"])
+        self.assertEqual(meta["model_call_ms"], [125, 250])
+        self.assertEqual(meta["model_duration_ms"], 375)
+        self.assertNotIn("input_tokens", meta)
+        self.assertNotIn("provider", result["messages"][1].response_metadata)
+
     def test_full_graph_executes_all_five_tools_and_keeps_history(self):
         diagnostics = [
             {"name": name, "args": self.args[name], "id": name}

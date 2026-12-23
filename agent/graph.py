@@ -1,5 +1,7 @@
 """Build the two-node AiOps ReAct investigation graph."""
 
+from time import perf_counter
+
 from langchain_core.messages import AIMessage
 from langgraph.graph import START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
@@ -25,7 +27,19 @@ def create_graph(profile: str = DEFAULT_PROFILE) -> CompiledStateGraph:
     def call_agent(state: AgentState) -> dict:
         previous_ids = {call["id"] for message in state["messages"] if isinstance(message, AIMessage)
                         for call in message.tool_calls}
-        return {"messages": [sanitize_model_reply(llm.invoke(state), registered, previous_ids)]}
+        started = perf_counter()
+        raw = llm.invoke(state)
+        elapsed_ms = (perf_counter() - started) * 1000
+        reply = sanitize_model_reply(raw, registered, previous_ids)
+        # Locally measured pipeline time. The history guard strips it before the next turn.
+        reply.response_metadata["model_duration_ms"] = elapsed_ms
+        usage = raw.usage_metadata or {}
+        if all(type(usage.get(k)) is int and usage[k] >= 0 for k in ("input_tokens", "output_tokens")):
+            reply.usage_metadata = {
+                "input_tokens": usage["input_tokens"], "output_tokens": usage["output_tokens"],
+                "total_tokens": usage["input_tokens"] + usage["output_tokens"],
+            }
+        return {"messages": [reply]}
 
     builder = StateGraph(AgentState, context_schema=AuthorizationContext)
     builder.add_node("agent", call_agent)

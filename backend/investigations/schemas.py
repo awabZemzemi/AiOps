@@ -18,6 +18,10 @@ class InvestigationMetadata(BaseModel):
     duration_ms: float = Field(ge=0, allow_inf_nan=False)
     tools_used: list[str]
     tool_call_count: int = Field(ge=0)
+    model_call_ms: list[Annotated[float, Field(ge=0, allow_inf_nan=False)]] | None = None
+    model_duration_ms: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    input_tokens: int | None = Field(default=None, ge=0)
+    output_tokens: int | None = Field(default=None, ge=0)
 
 
 class InvestigateResponse(BaseModel):

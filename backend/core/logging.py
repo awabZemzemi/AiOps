@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 from datetime import datetime, timezone
 
-OPERATION_FIELDS = {"investigation_id", "status", "duration_ms", "tools_used", "tool_call_count", "error_type"}
+OPERATION_FIELDS = {"investigation_id", "status", "duration_ms", "model_duration_ms", "tools_used", "tool_call_count", "error_type"}
 
 
 class JsonFormatter(logging.Formatter):
