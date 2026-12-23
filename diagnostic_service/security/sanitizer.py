@@ -116,7 +116,7 @@ def sanitize_text(value: str) -> str:
     if not isinstance(value, str) or len(value) > MAX_TEXT_BYTES or len(value.encode()) > MAX_TEXT_BYTES:
         raise ValueError("Text exceeds the processing limit.")
     literals = tuple(sorted({
-        secret for key in ("AIOPS_JWT_SECRET", "WIRO_API_KEY", "WIRO_API_SECRET")
+        secret for key in ("AIOPS_JWT_SECRET", "WIRO_API_KEY", "WIRO_API_SECRET", "AIOPS_BENCH_PASSWORD", "AIOPS_BENCH_ADMIN_TOKEN")
         if len(secret := os.environ.get(key, "").strip()) >= 4
     } | set(filter(None, os.environ.get("AIOPS_LOG_REDACT_VALUES", "").splitlines())), key=len, reverse=True))
     # Strip whole PEM blocks before processing lines or JSON records.
