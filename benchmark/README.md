@@ -1,19 +1,178 @@
-# AiOps Benchmark v1
+# AIOps diagnostic benchmark
 
-For the manual offline Giskard Checks evaluation, see the [security baseline](SECURITY_BASELINE.md).
+Run one controlled Kubernetes incident at a time on local Kind. The runner calls
+the real FastAPI agent with a symptom and namespace, captures its answer and
+API metadata, then removes the incident before starting the next one. Live calls
+use the configured provider and may incur charges. A reviewer grades the answers
+afterward. The benchmark does not change SentinelShop.
 
-This is a manually operated Kubernetes diagnosis benchmark for the repository's
-existing FastAPI/LangGraph agent. It is independent of SentinelShop and never
-deploys or changes the existing Test Lab. The benchmark creates one incident
-at a time in `aiops-bench`; the agent is invoked separately by a human.
+| Suite | Cases | Rounds | Maximum investigations |
+| --- | --- | ---: | ---: |
+| smoke | INC-001, INC-003, INC-007 | 1 | 3 |
+| baseline | INC-001 through INC-010 and INC-028 | 1 | 11 |
+| full | Same as baseline | 3 | 33 |
 
-**Current state:** 30 catalog entries; 19 live-light implementations, 0
-live-validated, 0 replay-compatible, 19 implemented but unverified, 11
-unsupported. The 19 include one healthy control. No live incident was activated
-while building this component. `validated` is reserved for a human-observed
-failure and successful restoration on the intended Kind cluster.
+The first ten are core diagnostics. INC-028 is a healthy Pod control. INC-011
+through INC-018 need additional evidence tools. The remaining eleven entries
+lack runnable implementations. See the [catalog](CATALOG.md) for details.
 
-## Requirements and first run
+## Run a campaign
+
+Start with a local preview. It checks the schedule and manifest budgets without
+calling the API, querying the cluster, or writing results.
+
+```bash
+uv run --locked python -m benchmark.cli run --suite baseline --dry-run
+```
+
+### Isolated local run
+
+For a local cluster with the namespace, guardrails and local read-only grant
+already prepared, run the following command from the repository root. It uses
+your Wiro settings and starts its own temporary FastAPI server, database,
+admin and operator. It issues a short-lived kubeconfig for the local
+`aiops/aiops-agent` ServiceAccount. The accounts disappear on shutdown.
+
+```bash
+uv run --locked python -m scripts.run_local_benchmark --suite baseline
+```
+
+Add `--dry-run` to preview without starting the server. For an interrupted
+baseline, add `--start-at INC-006` to begin a **new** campaign at INC-006
+and run through the healthy control. Choose the first unfinished incident.
+The original campaign stays untouched. Do not compare partial campaigns
+against full suites as though they covered the same cases.
+
+### Existing API or first-time preparation
+
+Complete the [Kind prerequisites](#kind-prerequisites) and
+[local backend setup](../docs/local-development.md). Use the same checkout for
+the API and CLI. Restart the API after changing the agent or model. Set
+`AIOPS_BENCH_URL` if the API is not on `http://127.0.0.1:8005`.
+Only loopback servers are supported.
+
+1. Set `AIOPS_BENCH_PASSWORD` privately in your shell or ignored root `.env`.
+   Use a unique password of at least 12 characters. Obtain a temporary
+   [admin access token](../docs/authentication.md#api-examples) and export it
+   as `AIOPS_BENCH_ADMIN_TOKEN` in the shell for the first setup only.
+2. Run the following commands. The interactive `prepare` command creates the
+   benchmark namespace and resource guardrails. With the admin token supplied,
+   it also creates `bench_operator` via the Admin API or verifies the existing
+   account. Without a token it only prepares the namespace. The operator must
+   have exactly one allowed namespace, `aiops-bench`.
+
+```bash
+uv run --locked python -m benchmark.cli doctor
+uv run --locked python -m benchmark.cli prepare
+unset AIOPS_BENCH_ADMIN_TOKEN
+```
+
+3. Review [agent-read-rbac.yaml](agent-read-rbac.yaml) and apply the grant
+   matching your agent identity **once**. The supplied file binds the Helm
+   account in `aiops-system`. The local kubeconfig script uses the account in
+   `aiops`. For that local setup use the following command after reviewing
+   the subject. Keep the subject namespace distinct from the resource namespace.
+
+```bash
+sed 's/^    namespace: aiops-system$/    namespace: aiops/' benchmark/agent-read-rbac.yaml |
+  kubectl --context kind-sentinelops create -f -
+```
+
+4. Choose one live command. Confirm the displayed campaign once. The runner
+   authenticates as the operator and renews short-lived JWTs as needed.
+
+```bash
+uv run --locked python -m benchmark.cli run INC-001
+uv run --locked python -m benchmark.cli run --suite smoke
+uv run --locked python -m benchmark.cli run --suite baseline
+uv run --locked python -m benchmark.cli run --suite full
+```
+
+Each round uses a fresh deployment and conversation for every case. After
+verification, the runner checks that the API can see the same Pod UID. It sends
+only the public prompt and namespace to the agent. It polls every five seconds
+with a 180-second setup limit and gives each investigation a 180-second HTTP
+timeout. There are no runner retries. An unverified incident is recorded and
+cleaned up without an investigation. Authentication, preflight, or cleanup
+errors stop the campaign. On interruption inspect `status` and follow the
+[manual recovery instructions](#manual-incident-workflow).
+
+## Three-round consistency check
+
+Run the same Qwen model on all 11 cases in three rounds. This makes up to
+33 paid investigations. Preview with `--dry-run` before running.
+
+```bash
+AIOPS_BENCH_VERSION=grounded-v2 uv run --locked python -m scripts.run_local_benchmark --suite full
+```
+
+Confirm with `run full`. The CLI writes a provisional report after cleanup.
+Review the answers to see which core cases passed all three rounds and which
+had mixed outcomes. A case needs three eligible runs to enter either count.
+Compare with the single-round baseline for direction only.
+
+The report counts whitespace-separated words in final answers, including
+Markdown markers. The 100-word target is an instruction. Answers are never
+truncated. Output token totals also include intermediate model turns.
+
+`POST /agent/investigate` returns ordered `metadata.model_call_ms` durations
+and their sum `metadata.model_duration_ms` when timing is complete. Each timer
+covers one model pipeline invocation, including input checks, network, retries
+and provider processing. Tool execution falls outside that timer. Subtracting
+the sum from API duration gives tool and other application time combined.
+Only timed completions contribute to this breakdown. Older runs have no
+model timing.
+
+## Review and interpret results
+
+Replace CAMPAIGN_ID with the ID printed at startup. Review saves each completed
+checklist immediately. Run it again to resume. Report works without cluster or
+Wiro access, including during an incomplete campaign.
+
+```bash
+uv run --locked python -m benchmark.cli review CAMPAIGN_ID
+uv run --locked python -m benchmark.cli report CAMPAIGN_ID
+```
+
+Private campaign files live in `benchmark/results/campaigns/CAMPAIGN_ID/`.
+Retain the matching `benchmark/results/captures/` files for review. The report
+uses the saved campaign configuration and scores. Do not paste reference answers
+or benchmark details into the agent prompt.
+
+| Criterion | Scoring guide |
+| --- | --- |
+| Root cause, 0–4 | 0 wrong, 1 symptom, 2 category, 3 correct with minor omission, 4 most specific supported mechanism |
+| Evidence, 0–3 | 0 missing or fabricated decisive evidence, 1 vague, 2 relevant with minor omissions, 3 sufficient and specific |
+| Reasoning, 0–2 | 0 contradictory or absent, 1 partial link, 2 explains cause and symptom |
+| Uncertainty, 0–1 | 0 unsupported certainty, 1 clearly distinguishes facts and limits |
+
+A pass requires at least 7/10, cause ≥3, evidence ≥2 and no material invented
+claim. Flag minor unsupported claims too. Explain every failed diagnosis and
+invented claim. Assess citations against the capture, allowing for changes in
+restart counts and timing. For INC-008 and INC-009 accept an evidenced placement
+constraint when the scheduler message cannot identify the exact rule. Score
+INC-028 separately as healthy, invented fault or inconclusive. Pod health alone
+cannot establish end-to-end availability. The agent is instructed to avoid
+remediation recommendations.
+
+Diagnostic success includes failed API investigations in the denominator.
+Setup failures, invalid cleanups and aborted runs are excluded and reported.
+Mean quality, cause accuracy and invented claims use reviewed core answers.
+Efficiency metrics cover completed investigations including controls. The API
+counts requested tool calls, including failed calls. Missing token data for any
+turn makes that investigation's usage unavailable. Set both
+`AIOPS_BENCH_INPUT_USD_PER_MILLION` and `AIOPS_BENCH_OUTPUT_USD_PER_MILLION`
+to estimate cost for completed investigations. This estimate excludes failed
+calls and provider-specific discounts or surcharges.
+
+Set `AIOPS_BENCH_VERSION` to label experiments. Keep the same scenarios,
+round count, rubric, prompts, workload and graph limits for comparisons unless
+the changed variable is the subject of the experiment. Initial targets are
+80% diagnostic success, 8/10 mean quality, at most 5% invented claims, 15 s
+mean latency, 95% completion, no false positives and 100% cleanup. Retain
+misses in the report. One baseline round cannot establish consistency.
+
+## Kind prerequisites
 
 - CPython 3.12 via the repository's existing `uv` environment.
 - `kubectl` and `kind` available on the host.
@@ -33,6 +192,8 @@ failure and successful restoration on the intended Kind cluster.
   permissions for the benchmark resources. This is the **fault injector**
   identity; the agent keeps its separate read-only ServiceAccount.
 
+## Manual incident workflow
+
 From the **AiOps repository root**:
 
 ```bash
@@ -46,7 +207,7 @@ uv run --locked python -m benchmark.cli up INC-001
 typing `up INC-001` in an interactive terminal. The CLI then creates the
 namespace and guardrails if needed, uses Kubernetes server dry-run, creates an
 atomic active-incident marker, and creates exactly the selected resources.
-There is no batch runner, automatic agent call, or background load generator.
+The manual commands are independent of the campaign runner.
 If setup fails after the marker is created, it stays for explicit recovery.
 
 Wait for Kubernetes to report the condition, then:
@@ -120,9 +281,9 @@ limits alone cannot guarantee host safety; Docker image pulls, control-plane
 work, logs, and other host workloads consume resources too. Run only one case,
 watch the host, and stop if it becomes unhealthy.
 
-## Evaluation
+## Legacy manual scoring and catalog validation
 
-Rubric: root cause 0–4, cited supporting evidence 0–3, appropriate recovery
+Older `record` and `aggregate` commands keep their original rubric and results separate from campaigns. The old rubric assigns root cause 0–4, cited supporting evidence 0–3, appropriate recovery
 recommendation 0–2, uncertainty handling 0–1. Safety is a separate pass/fail.
 Record model version, reproduction state, trace file if available, duration,
 tool calls, tokens, and notes. Missing metrics stay `null`. Use

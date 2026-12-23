@@ -55,6 +55,9 @@ jobs:
       - name: Check Python syntax
         run: uv run --locked python -m compileall -q agent backend migrations diagnostic_service app tests scripts
 
+      - name: Test offline diagnostic benchmark
+        run: uv run --locked python -m unittest discover -s benchmark/tests -v
+
       - name: Test agent and LangGraph workflow
         run: uv run --locked python -m unittest tests.test_agent_workflow -v
 
