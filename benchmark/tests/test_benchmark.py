@@ -23,7 +23,9 @@ class CatalogTests(unittest.TestCase):
             self.assertTrue(case["ground_truth"])
             self.assertTrue(case["evidence"])
             self.assertTrue(case["verify"])
-            self.assertNotEqual(case["status"], "validated")
+            if case["status"] == "validated":
+                self.assertTrue(case["validation"]["restoration_capture"])
+                self.assertTrue(case["validation"]["reproduction_capture"])
 
     def test_truth_separated_from_agent_view(self):
         public = public_case(CASES["INC-001"])

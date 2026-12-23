@@ -106,9 +106,9 @@ def activate(case: dict) -> dict:
     try:
         for doc in docs:
             create(doc)
-    except Exception as error:
+    except (Exception, KeyboardInterrupt) as error:
         try:
-            cleanup(case)
+            cleanup(case, expected_run=run_id)
         except Exception:
             # Marker remains so a human can inspect and retry cleanup.
             raise SafetyError(f"Setup failed and rollback was incomplete; marker {run_id} retained. "
@@ -136,12 +136,14 @@ def owned_resources(case: dict, run_id: str) -> list[tuple[str, str, str]]:
     return found
 
 
-def cleanup(case: dict) -> dict:
+def cleanup(case: dict, *, expected_run: str | None = None) -> dict:
     cluster_identity()
     current = active()
     if not current or current["incident_id"] != case["id"]:
         raise SafetyError("Selected incident is not active")
     run_id = current["run_id"]
+    if expected_run is not None and expected_run != run_id:
+        raise SafetyError("Active run changed; refusing cleanup")
     found = owned_resources(case, run_id)
     # Exact named objects only. API deletion has a UID precondition so a
     # same-named replacement cannot be accidentally removed.
@@ -222,6 +224,13 @@ def functional(host: str) -> dict:
     return json.loads(output.strip().splitlines()[-1])
 
 
+def previous_logs(name: str) -> str | None:
+    try:
+        return kube("logs", "-n", NS, name, "--previous", "--tail=50", "--limit-bytes=4096")
+    except SafetyError:
+        return None
+
+
 def observe(case: dict) -> dict:
     current = active()
     if not current or current["incident_id"] != case["id"]:
@@ -244,20 +253,49 @@ def observe(case: dict) -> dict:
                       "ready": ready, "state": state, "last_state": last,
                       "restarts": statuses[0].get("restartCount") if statuses else None}}
     waiting = state.get("waiting", {}).get("reason", "")
-    if kind == "exit" or kind == "env":
-        result["reproduced"] = last.get("terminated", {}).get("exitCode") in (42, 1)
+    container = (api or {}).get("spec", {}).get("containers", [{}])[0]
+    uid = (api or {}).get("metadata", {}).get("uid")
+    result["pod"]["uid"] = uid
+    if not uid:
+        return result
+    terminated = last.get("terminated", {})
+    if kind == "exit":
+        result["reproduced"] = terminated.get("exitCode") == 42 and (result["pod"]["restarts"] or 0) > 0
+    elif kind == "env":
+        previous = previous_logs("api") or ""
+        result["reproduced"] = (terminated.get("exitCode") == 1 and "ValueError" in previous
+                                and "invalid literal for int" in previous and "'invalid'" in previous)
+        result["previous_logs"] = previous
     elif kind == "image":
-        result["reproduced"] = waiting in ("ErrImagePull", "ImagePullBackOff")
-    elif kind in ("secret", "configmap"):
-        result["reproduced"] = waiting == "CreateContainerConfigError"
-    elif kind == "liveness":
-        result["reproduced"] = (statuses[0].get("restartCount", 0) >= 1) if statuses else False
-    elif kind == "readiness":
-        result["reproduced"] = bool(state.get("running")) and not ready
-    elif kind in ("node_selector", "affinity"):
-        result["reproduced"] = result["pod"]["phase"] == "Pending" and not (api or {}).get("spec", {}).get("nodeName")
+        result["reproduced"] = (waiting in ("ErrImagePull", "ImagePullBackOff")
+                                and container.get("image") == "127.0.0.1:1/aiops-bench/no-such-image:v1")
+    elif kind in ("secret", "configmap", "liveness", "readiness", "node_selector", "affinity"):
+        events = kube_json("get", "events", "-n", NS, "--field-selector", f"involvedObject.uid={uid}")
+        messages = [(e.get("reason"), (e.get("message") or "").lower())
+                    for e in events.get("items", []) if e.get("involvedObject", {}).get("uid") == uid]
+        if kind in ("secret", "configmap"):
+            name = "app-credentials" if kind == "secret" else "app-settings"
+            result["reproduced"] = waiting == "CreateContainerConfigError" and any(
+                reason == "Failed" and name in msg and kind in msg and "not found" in msg
+                for reason, msg in messages)
+        elif kind in ("liveness", "readiness"):
+            path = container.get(kind + "Probe", {}).get("httpGet", {}).get("path")
+            result["probe_path"] = path
+            failed = any(reason == "Unhealthy" and kind in msg and "404" in msg for reason, msg in messages)
+            symptom = ((result["pod"]["restarts"] or 0) > 0 if kind == "liveness"
+                       else bool(state.get("running")) and not ready)
+            result["reproduced"] = failed and path == "/status" and symptom
+        else:
+            key = "nodeSelector" if kind == "node_selector" else "affinity"
+            expected = next(d["spec"][key] for d in build(case) if d["kind"] == "Pod")
+            result["constraint_matches"] = api["spec"].get(key) == expected
+            result["reproduced"] = (result["pod"]["phase"] == "Pending" and not api["spec"].get("nodeName")
+                                    and result["constraint_matches"] and any(
+                                        reason == "FailedScheduling" and ("affinity" in msg or "selector" in msg)
+                                        for reason, msg in messages))
     elif kind == "oom":
-        result["reproduced"] = last.get("terminated", {}).get("reason") == "OOMKilled"
+        result["reproduced"] = (terminated.get("reason") == "OOMKilled"
+                                and container.get("resources", {}).get("limits", {}).get("memory") == "64Mi")
     elif kind == "upstream":
         worker = pods["worker"]
         ws = (worker or {}).get("status", {}).get("containerStatuses", [])
@@ -308,10 +346,16 @@ def capture(case: dict, observation: dict) -> Path:
         raise SafetyError("Capture requires the active run")
     pods = {}
     logs = {}
+    previous = {}
     for name in ("api", "worker"):
         item = _pod(name)
         if item:
+            if (item["metadata"].get("labels", {}).get("aiops-benchmark.io/run-id") != current["run_id"]
+                    or (name == "api" and item["metadata"].get("uid") != observation["pod"]["uid"])):
+                raise SafetyError("Pod changed before capture")
             status = item.get("status", {})
+            if any(c.get("restartCount") for c in status.get("containerStatuses", [])):
+                previous[name] = previous_logs(name)
             pods[name] = {"uid": item["metadata"].get("uid"),
                           "created_at": item["metadata"].get("creationTimestamp"),
                           "phase": status.get("phase"), "conditions": status.get("conditions", []),
@@ -321,6 +365,8 @@ def capture(case: dict, observation: dict) -> Path:
                 logs[name] = kube("logs", "-n", NS, name, "--tail=50", "--limit-bytes=4096")
             except SafetyError:
                 logs[name] = None
+    if observation["reproduced"] and "api" not in pods:
+        raise SafetyError("Verified Pod disappeared before capture")
     events = kube_json("get", "events", "-n", NS).get("items", [])
     pod_uids = {p["uid"] for p in pods.values()}
     event_data = [{"reason": e.get("reason"), "message": e.get("message"),
@@ -353,7 +399,7 @@ def capture(case: dict, observation: dict) -> Path:
             "kubernetes_version": version,
             "workload_revision": {name: p["uid"] for name, p in pods.items()},
             "observation": observation, "pods": pods,
-            "logs": logs, "events": event_data[:50], "services": services, "endpoint_slices": endpoints,
+            "logs": logs, "previous_logs": previous, "events": event_data[:50], "services": services, "endpoint_slices": endpoints,
             "source": "live kubectl capture; not model output"}
     folder = RESULTS / "captures"
     folder.mkdir(parents=True, exist_ok=True)
