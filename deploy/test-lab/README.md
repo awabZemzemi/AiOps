@@ -2,6 +2,8 @@
 
 This deployment unit owns only SentinelShop, Redis, crash-demo, and lab-specific
 configuration. It has no AIOps authentication, diagnostic ServiceAccount or RBAC.
+For a short agent walkthrough, use the [five standalone demo Pods](demo/README.md).
+They can run alongside SentinelShop in `aiops`.
 The existing service code and Dockerfiles remain under `app/`; Docker Compose
 remains `app/docker-compose.yml`. Its manual integration runner is
 `tests/test_lab_integration.py`. All commands below run from the repository root.
