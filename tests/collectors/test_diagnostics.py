@@ -115,6 +115,21 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(previous["exit_code"], 137)
         self.assertEqual(previous["finished_at"], NOW.isoformat())
 
+    def test_unscheduled_pod_with_no_log_content_keeps_scheduling_evidence(self):
+        self.pod.spec.node_name = None
+        self.pod.status = client.V1PodStatus(phase="Pending", conditions=[
+            client.V1PodCondition(type="PodScheduled", status="False", reason="Unschedulable")])
+        self.core.list_namespaced_event.return_value.items[0].reason = "FailedScheduling"
+        self.metrics.get_namespaced_custom_object.side_effect = ApiException(status=404)
+        with client.ApiClient() as api:
+            api.call_api = Mock(return_value=Mock(status=204, headers={}, data=b""))
+            self.core.read_namespaced_pod_log = client.CoreV1Api(api).read_namespaced_pod_log
+            report = self.collect(tail_lines=1)
+        self.assertEqual(report["logs"]["app"], {"current": None, "previous": None})
+        self.assertEqual(report["pod"]["conditions"][0]["reason"], "Unschedulable")
+        self.assertEqual(report["events"][0]["reason"], "FailedScheduling")
+        self.assertEqual([e["operation"] for e in report["collection_errors"]], ["metrics"])
+
     def test_missing_previous_logs(self):
         def logs(**kwargs):
             if kwargs["previous"]:

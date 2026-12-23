@@ -35,6 +35,10 @@ def collect_container_logs(namespace: str, pod_name: str, container_name: str, *
                 previous=stream == "previous", timestamps=True, tail_lines=tail_lines,
                 limit_bytes=MAX_LOG_BYTES, follow=False, _request_timeout=REQUEST_TIMEOUT,
             )
+            # An unscheduled Pod can return 204. Keep the stream null, distinct
+            # from an existing but empty log, and continue collecting evidence.
+            if logs is None:
+                continue
             # Defensive local cap as well as the server-side byte limit.
             streams[stream] = logs.encode("utf-8")[:MAX_LOG_BYTES].decode("utf-8", errors="ignore")
         except API_ERRORS as error:
