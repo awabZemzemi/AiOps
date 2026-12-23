@@ -124,6 +124,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.get("/docs").status_code, 200)
         schema = self.client.get("/openapi.json").json()
         self.assertEqual(set(schema["paths"]), {
+            "/api/v1/pods/{namespace}",
             "/health", "/api/v1/pods/{namespace}/{pod_name}/evidence", "/agent/investigate",
             "/auth/token", "/auth/me", "/users", "/users/{user_id}",
         })

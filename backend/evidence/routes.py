@@ -9,7 +9,8 @@ from backend.auth.dependencies import namespace_access
 
 from diagnostic_service.diagnostics import DEFAULT_LOG_LINES, MAX_LOG_LINES, PodEvidenceError, collect_pod_evidence
 from diagnostic_service.security import sanitize_evidence
-from diagnostic_service.security.schemas import PodReport
+from diagnostic_service.security.schemas import PodListing, PodReport
+from diagnostic_service.tools.pod_listing import list_pods
 
 router = APIRouter()
 # Reuse Uvicorn's configured handler/level without changing global logging configuration.
@@ -31,6 +32,23 @@ PodName = Annotated[str, Path(
 def health() -> dict:
     """Process health only; does not contact Kubernetes."""
     return {"status": "ok"}
+
+
+@router.get("/api/v1/pods/{namespace}", response_model=PodListing, dependencies=[Depends(namespace_access)])
+def pod_list(namespace: Namespace) -> JSONResponse:
+    """Return bounded Pod summaries for one authorized namespace."""
+    try:
+        safe = sanitize_evidence("list_pods", list_pods(namespace), destination="api",
+                                 target={"namespace": namespace})
+    except PodEvidenceError as error:
+        code = {400: 502, 403: 403, 404: 404, 429: 429}.get(error.status, 503)
+        raise HTTPException(code, "Kubernetes could not list Pods in this namespace.") from None
+    except Exception:
+        logger.error("pod_listing_failed")
+        raise HTTPException(500, "Pod listing failed.") from None
+    if safe is None:
+        raise HTTPException(503, "Pod listing cannot be safely returned.")
+    return JSONResponse(safe, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/api/v1/pods/{namespace}/{pod_name}/evidence",

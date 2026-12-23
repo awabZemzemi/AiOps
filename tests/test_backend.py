@@ -267,9 +267,42 @@ class BackendTests(PrivateLogTests):
             self.graph.astream.assert_called_once()
         self.factory.assert_called_once_with()
 
-    def test_unified_openapi_includes_all_three_endpoints(self):
+    @patch("backend.evidence.routes.list_pods")
+    def test_pod_listing_checks_access_before_collection(self, collect):
+        path = "/api/v1/pods/"
+        self.assertEqual(self.client.get(path + "aiops", headers={"Authorization": ""}).status_code, 401)
+        self.assertEqual(self.client.get(path + "private").status_code, 403)
+        self.assertEqual(self.client.get(path + "INVALID").status_code, 422)
+        collect.assert_not_called()
+
+    @patch("backend.evidence.routes.list_pods")
+    def test_pod_listing_sanitizes_and_checks_targets(self, collect):
+        pod = {"namespace": "aiops", "name": "demo", "phase": "Pending", "ready": False, "restart_count": 2}
+        listing = {"namespace": "aiops", "pods": [pod], "truncated": True, "collection_errors": []}
+        collect.return_value = {**listing, "pods": [{**pod, "extra": "private"}]}
+        response = self.client.get("/api/v1/pods/aiops")
+        collect.assert_called_once_with("aiops")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.assertEqual(response.json(), listing)
+        collect.return_value["pods"][0]["namespace"] = "private"
+        response = self.client.get("/api/v1/pods/aiops")
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("private", response.text)
+        self.graph.astream.assert_not_called()
+
+    @patch("backend.evidence.routes.list_pods")
+    def test_pod_listing_hides_upstream_errors(self, collect):
+        for error, status in [(PodEvidenceError("private", 403), 403), (RuntimeError("private"), 500)]:
+            collect.side_effect = error
+            response = self.client.get("/api/v1/pods/aiops")
+            self.assertEqual(response.status_code, status)
+            self.assertNotIn("private", response.text)
+
+    def test_unified_openapi_includes_all_api_endpoints(self):
         schema = self.client.get("/openapi.json").json()
         self.assertEqual(set(schema["paths"]), {
+            "/api/v1/pods/{namespace}",
             "/health", "/api/v1/pods/{namespace}/{pod_name}/evidence", "/agent/investigate",
             "/auth/token", "/auth/me", "/users", "/users/{user_id}",
         })

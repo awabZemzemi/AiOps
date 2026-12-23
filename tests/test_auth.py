@@ -100,7 +100,7 @@ class AuthTests(unittest.TestCase):
     def test_missing_authentication_on_all_protected_routes(self):
         for method, url in [("get", "/auth/me"), ("get", "/users"), ("post", "/users"),
                             ("patch", f"/users/{uuid4()}"), ("post", "/agent/investigate"),
-                            ("get", "/api/v1/pods/aiops/demo/evidence")]:
+                            ("get", "/api/v1/pods/aiops"), ("get", "/api/v1/pods/aiops/demo/evidence")]:
             response = getattr(self.client, method)(url)
             self.assertEqual(response.status_code, 401, (url, response.text))
             self.assertEqual(response.headers["www-authenticate"], "Bearer")
@@ -259,6 +259,12 @@ class AuthTests(unittest.TestCase):
 
     def test_namespace_permissions_apply_to_both_roles_and_direct_evidence(self):
         _, operator_headers = self.seed_operator()
+        listing = {"namespace": "aiops", "pods": [], "truncated": False, "collection_errors": []}
+        with patch("backend.evidence.routes.list_pods", return_value=listing) as list_pods:
+            for headers in [self.headers, operator_headers]:
+                self.assertEqual(self.client.get("/api/v1/pods/aiops", headers=headers).json(), listing)
+                self.assertEqual(self.client.get("/api/v1/pods/forbidden", headers=headers).status_code, 403)
+            self.assertEqual(list_pods.call_count, 2)
         with patch("backend.evidence.routes.collect_pod_evidence", return_value=evidence_report()) as collector:
             for headers in [self.headers, operator_headers]:
                 self.assertEqual(self.client.get("/api/v1/pods/aiops/demo/evidence", headers=headers).status_code, 200)
