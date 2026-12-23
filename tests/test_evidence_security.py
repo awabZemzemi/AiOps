@@ -1,4 +1,4 @@
-"""Offline evidence security checks with synthetic inputs and a fake Groq transport."""
+"""Offline evidence security checks with synthetic inputs and a fake Wiro transport."""
 
 from copy import deepcopy
 import json
@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 import httpx
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tracers.context import tracing_v2_callback_var
-from langchain_groq import ChatGroq
+from langchain.chat_models import init_chat_model
 
 from agent.factory.model import ModelPayloadError, create_model
 from agent.tools import get_tools
@@ -139,19 +139,23 @@ class MockProviderTests(unittest.TestCase):
         self.requests = []
         self.replies = []
         client = self.enterContext(httpx.Client(transport=httpx.MockTransport(self.reply)))
-        self.enterContext(patch.dict(os.environ, {"GROQ_API_KEY": "offline-mock-only"}))
-        self.enterContext(patch("agent.factory.model.init_chat_model", side_effect=lambda **settings: ChatGroq(
-            model=settings["model"], api_key=settings["api_key"], http_client=client, max_retries=0,
+        self.enterContext(patch.dict(os.environ, {"WIRO_API_KEY": "offline-mock-only", "WIRO_API_SECRET": ""}))
+        self.enterContext(patch("agent.factory.model.init_chat_model", side_effect=lambda **settings: init_chat_model(
+            **settings, http_client=client, max_retries=0,
         )))
 
     def reply(self, request):
+        self.assertEqual(str(request.url), "https://llm.wiro.ai/v1/chat/completions")
+        self.assertEqual(request.headers["authorization"], "Bearer offline-mock-only")
         self.requests.append(json.loads(request.content))
+        self.assertEqual(self.requests[-1]["model"], "alibaba/qwen-4-35b-a3b")
         message = self.replies.pop(0)
         if isinstance(message, httpx.Response):
             return message
         return httpx.Response(200, json={
             "id": "offline-completion", "object": "chat.completion", "created": 0,
-            "model": "openai/gpt-oss-120b", "choices": [{"index": 0, "message": {"role": "assistant", **message},
+            "usage": {"prompt_tokens": 51, "completion_tokens": 14, "total_tokens": 65},
+            "model": "alibaba/qwen-4-35b-a3b", "choices": [{"index": 0, "message": {"role": "assistant", **message},
                 "finish_reason": "tool_calls" if "tool_calls" in message else "stop"}],
         })
 

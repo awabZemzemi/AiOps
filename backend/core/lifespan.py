@@ -23,7 +23,7 @@ async def lifespan(app: FastAPI):
     load_dotenv(Path(__file__).resolve().parents[2] / ".env")
     set_debug(False)
     set_verbose(False)
-    for name in ("groq", "groq._base_client", "httpx", "httpcore", "urllib3", "kubernetes", "client"):
+    for name in ("openai", "openai._base_client", "httpx", "httpcore", "urllib3", "kubernetes", "client"):
         logging.getLogger(name).setLevel(logging.WARNING)
     app.state.auth_settings = AuthSettings.from_env()
     engine = make_engine(database_url())

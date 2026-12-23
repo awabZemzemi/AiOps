@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 15
     env:
       RUN_K8S_INTEGRATION: "0"
-      GROQ_API_KEY: ""
+      WIRO_API_KEY: ""
       KUBECONFIG: /dev/null
       LANGSMITH_TRACING: "false"
       LANGCHAIN_TRACING_V2: "false"

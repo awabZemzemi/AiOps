@@ -235,7 +235,7 @@ class AgentWorkflowTests(unittest.TestCase):
         self.collectors["get_logs"].assert_not_called()
 
     def test_model_binds_all_tools_with_message_only_prompt(self):
-        with patch.dict(os.environ, {"GROQ_API_KEY": "test-only-no-network"}):
+        with patch.dict(os.environ, {"WIRO_API_KEY": "test-only-no-network"}):
             pipeline = create_model(tools=self.tools)
         self.assertEqual(pipeline.middle[0].input_variables, ["messages"])
         self.assertEqual({d["function"]["name"] for d in pipeline.last.kwargs["tools"]}, set(self.args))
@@ -243,8 +243,8 @@ class AgentWorkflowTests(unittest.TestCase):
     def test_model_configuration_errors_are_clear(self):
         with self.assertRaisesRegex(ValueError, "Unknown LLM profile"):
             create_model("missing")
-        with patch.dict(os.environ, {"GROQ_API_KEY": " "}):
-            with self.assertRaisesRegex(ValueError, "GROQ_API_KEY"):
+        with patch.dict(os.environ, {"WIRO_API_KEY": " "}):
+            with self.assertRaisesRegex(ValueError, "WIRO_API_KEY"):
                 create_model()
 
 

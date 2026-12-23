@@ -6,13 +6,13 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
 from .factory import create_model
-from .factory.model import sanitize_model_reply
+from .factory.model import DEFAULT_PROFILE, sanitize_model_reply
 from .state import AgentState
 from .tools import get_tools
 from .authorization import AuthorizationContext
 
 
-def create_graph(profile: str = "gpt_oss_120b") -> CompiledStateGraph:
+def create_graph(profile: str = DEFAULT_PROFILE) -> CompiledStateGraph:
     """Compile the agent/tool loop with a default limit of 16 graph steps.
 
     Override the limit with config={"recursion_limit": ...} on invoke/stream.

@@ -1,4 +1,4 @@
-"""Offline security regression suite; real SQL/JWT/Argon2, no Groq or Kubernetes."""
+"""Offline security regression suite; real SQL/JWT/Argon2, no Wiro or Kubernetes."""
 
 import asyncio
 from concurrent.futures import ThreadPoolExecutor

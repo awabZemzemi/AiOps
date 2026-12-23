@@ -23,8 +23,8 @@ flowchart TB
     Collectors -->|Validated & sanitized evidence| Agent
 
     Agent -->|Outbound request| Guard["Model Guard"]
-    Guard -->|Checked request| Groq["Groq"]
-    Groq -->|Model response| Guard
+    Guard -->|Checked request| Wiro["Wiro · Qwen 4 35B-A3B"]
+    Wiro -->|Model response| Guard
     Guard -->|Checked response| Agent
 
     Agent -->|Findings and supporting evidence| API
@@ -36,7 +36,7 @@ flowchart TB
 AIOps supports two ways to investigate Kubernetes workloads:
 
 - **Direct diagnostics:** The API retrieves Pod status, container logs, events, and CPU/memory metrics when available. This path does not make any LLM calls.
-- **AI-assisted investigation:** The LangGraph agent investigates a user's question by calling the same diagnostic tools. Collected evidence is validated and sanitized before being passed to the agent. The model guard checks outbound requests and incoming responses from Groq. The API returns the agent's findings, supporting evidence, and suggested next steps.
+- **AI-assisted investigation:** The LangGraph agent investigates a user's question by calling the same diagnostic tools. Collected evidence is validated and sanitized before being passed to the agent. The model guard checks outbound requests and incoming responses from Wiro. The API returns the agent's findings, supporting evidence, and suggested next steps.
 
 ## Security
 
@@ -55,7 +55,7 @@ AIOps does not give the LLM direct access to Kubernetes. All infrastructure acce
 
 You'll need Python 3.12, uv, and a Kubernetes cluster. If you need a local cluster, start with the [Kind guide](infra/kind/README.md).
 
-1. Follow the [local setup guide](docs/local-development.md#configure-once) to install dependencies and configure the Groq API key, JWT signing key, and restricted Kubernetes credentials.
+1. Follow the [local setup guide](docs/local-development.md#configure-once) to install dependencies and configure the Wiro API key, JWT signing key, and restricted Kubernetes credentials.
 
 2. Set up the account database and start the API from the repository root.
 

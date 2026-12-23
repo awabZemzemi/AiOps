@@ -12,7 +12,11 @@ test -f .env || cp .env.example .env
 chmod 600 .env
 ```
 
-Set `GROQ_API_KEY` privately in `.env`. Generate a JWT signing key only when one
+Set `WIRO_API_KEY` privately in `.env` for Qwen 4 35B-A3B via the
+[Wiro Direct LLM Gateway](https://wiro.ai/docs/completions-api/). Use a project
+key with generation access. For Signature projects, set `WIRO_API_SECRET` separately or use `KEY:SECRET` as the key value.
+
+Generate a JWT signing key only when one
 is not already configured (replacing it would invalidate existing tokens):
 
 ```bash

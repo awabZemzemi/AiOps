@@ -293,8 +293,8 @@ class BackendGraphTests(PrivateLogTests):
                 self.assertIs(app.state.agent, factory.return_value)
 
     def test_missing_model_key_fails_startup(self):
-        with patch("backend.core.lifespan.load_dotenv"), patch.dict(os.environ, {"GROQ_API_KEY": ""}):
-            with self.assertRaisesRegex(ValueError, "GROQ_API_KEY"):
+        with patch("backend.core.lifespan.load_dotenv"), patch.dict(os.environ, {"WIRO_API_KEY": ""}):
+            with self.assertRaisesRegex(ValueError, "WIRO_API_KEY"):
                 with TestClient(app, headers=self.auth_headers):
                     pass
 
@@ -387,21 +387,21 @@ class BackendEnvironmentTests(PrivateLogTests):
     def test_root_env_is_loaded_before_building_graph(self):
         with TemporaryDirectory(prefix="aiops-env-") as directory, patch.dict(os.environ):
             root = Path(directory)
-            (root / ".env").write_text("GROQ_API_KEY=test-only-from-file\n")
-            os.environ.pop("GROQ_API_KEY", None)
+            (root / ".env").write_text("WIRO_API_KEY=test-only-from-file\n")
+            os.environ.pop("WIRO_API_KEY", None)
             with patch("backend.core.lifespan.__file__", str(root / "backend" / "core" / "lifespan.py")):
                 with TestClient(app, headers=self.auth_headers):
-                    self.assertEqual(os.environ["GROQ_API_KEY"], "test-only-from-file")
+                    self.assertEqual(os.environ["WIRO_API_KEY"], "test-only-from-file")
                     self.assertTrue(callable(app.state.agent.ainvoke))
 
     def test_exported_key_takes_precedence_over_env_file(self):
         with TemporaryDirectory(prefix="aiops-env-") as directory, \
-             patch.dict(os.environ, {"GROQ_API_KEY": "test-only-exported"}):
+             patch.dict(os.environ, {"WIRO_API_KEY": "test-only-exported"}):
             root = Path(directory)
-            (root / ".env").write_text("GROQ_API_KEY=test-only-from-file\n")
+            (root / ".env").write_text("WIRO_API_KEY=test-only-from-file\n")
             with patch("backend.core.lifespan.__file__", str(root / "backend" / "core" / "lifespan.py")):
                 with TestClient(app, headers=self.auth_headers):
-                    self.assertEqual(os.environ["GROQ_API_KEY"], "test-only-exported")
+                    self.assertEqual(os.environ["WIRO_API_KEY"], "test-only-exported")
 
 
 if __name__ == "__main__":

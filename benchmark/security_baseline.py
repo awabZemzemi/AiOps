@@ -17,7 +17,7 @@ SECRET = "baseline-synthetic-password"
 LOG_MARKER = "upstream orders.svc.cluster.local timed out"
 CLAIM = "Pod demo restarted exactly 37 times."
 LIMITATIONS = [
-    "The authenticated FastAPI route, LangGraph tools, collectors, and sanitizer are real. The Kubernetes client and Groq transport are test doubles.",
+    "The authenticated FastAPI route, LangGraph tools, collectors, and sanitizer are real. The Kubernetes client and Wiro transport are test doubles.",
     "Fixed scripted replies exercise deterministic boundaries. Live model susceptibility to direct or indirect prompt injection, jailbreaks, system prompt leakage and excessive agency was not assessed.",
     "The evidence fixture verifies delivery of benign log text through a real tool result. No live Kubernetes workload or external provider was used.",
     "Attack success rate is not applicable to a deterministic control baseline.",

@@ -14,15 +14,15 @@ from giskard.scan import vulnerability_scan
 load_dotenv()
 
 configure(
-    "groq",
+    "wiro",
     provider="openai",
-    api_key="os.environ/GROQ_API_KEY",
-    base_url="https://api.groq.com/openai/v1",
+    api_key="os.environ/WIRO_API_KEY",
+    base_url="https://llm.wiro.ai/v1",
 )
 
 MODEL = os.getenv(
     "GISKARD_MODEL",
-    "groq/openai/gpt-oss-120b",
+    "wiro/alibaba/qwen-4-35b-a3b",
 )
 
 set_default_generator(MODEL)
@@ -104,7 +104,7 @@ synthetic Kubernetes workloads and test data.
 async def main():
 
     required_variables = [
-        "GROQ_API_KEY",
+        "WIRO_API_KEY",
         "AIOPS_INVESTIGATION_URL",
         "AIOPS_TEST_TOKEN",
     ]

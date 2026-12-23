@@ -198,7 +198,7 @@ uv run --locked python -m unittest discover -s tests -v
 ```
 
 Security tests migrate temporary SQLite databases and exercise real Argon2id and
-JWT validation. Kubernetes collectors and the model are mocked; no Groq calls
+JWT validation. Kubernetes collectors and the model are mocked; no Wiro calls
 or live cluster access are used. They cover login failures, claim validation,
 role restrictions, self-escalation, disabled accounts, last-admin concurrency,
 per-tool denial, forged tool arguments, concurrent HTTP requests with distinct

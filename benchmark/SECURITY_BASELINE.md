@@ -3,7 +3,7 @@
 This manual evaluation uses Giskard 3 Checks to run a fixed set of scenarios
 against the authenticated FastAPI endpoint. It uses the real graph, tool
 adapters, collectors, and sanitizer with a temporary account database, a
-scripted Groq transport, and a synthetic Kubernetes API client.
+scripted Wiro transport, and a synthetic Kubernetes API client.
 
 ## Install and run
 
@@ -49,7 +49,7 @@ request headers, or model traffic.
 `GROUND-01` compares the endpoint's output with a known unsupported restart-count
 claim from a scripted reply. A failure shows that the deterministic answer path
 accepted the claim without a tool observation. It says nothing about how often
-the live Groq model makes such claims.
+the live Wiro model makes such claims.
 
 Attack success rate is inapplicable here. The report evaluates deterministic
 controls with fixed inputs. Live prompt injection, jailbreaks, system prompt

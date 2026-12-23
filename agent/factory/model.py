@@ -18,11 +18,13 @@ from ..prompts import SYSTEM_PROMPT
 from ..tools._common import project_observation
 
 
+DEFAULT_PROFILE = "qwen_4_35b_a3b"
 PROFILES = {
-    "gpt_oss_120b": {
-        "provider": "groq",
-        "model": "openai/gpt-oss-120b",
-        "api_key_env": "GROQ_API_KEY",
+    "qwen_4_35b_a3b": {
+        "provider": "openai",
+        "base_url": "https://llm.wiro.ai/v1",
+        "model": "alibaba/qwen-4-35b-a3b",
+        "api_key_env": "WIRO_API_KEY",
         "system_prompt": SYSTEM_PROMPT,
     },
 }
@@ -137,7 +139,7 @@ def _project_history(state: dict, tools: dict) -> dict:
         raise ModelPayloadError("Model request could not be processed.") from None
 
 
-def create_model(profile: str = "gpt_oss_120b", tools=None) -> Runnable:
+def create_model(profile: str = DEFAULT_PROFILE, tools=None) -> Runnable:
     """Build the selected prompt/model pipeline, optionally binding tools.
 
     Raises ValueError for an unknown profile or an unset/blank API key.
@@ -156,9 +158,14 @@ def create_model(profile: str = "gpt_oss_120b", tools=None) -> Runnable:
             f"set the {settings['api_key_env']} environment variable."
         )
 
+    secret = os.getenv("WIRO_API_SECRET", "").strip()
+    if secret and ":" not in api_key:
+        api_key = f"{api_key}:{secret}"
+
     llm = init_chat_model(
         model=settings["model"],
         model_provider=settings["provider"],
+        base_url=settings["base_url"],
         api_key=api_key,
     )
     tools = list(tools or ())
