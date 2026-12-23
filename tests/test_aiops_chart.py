@@ -50,7 +50,7 @@ class AIOpsChartTests(unittest.TestCase):
         self.assertEqual(env['AIOPS_KUBERNETES_MODE']['value'], 'incluster')
         self.assertEqual(env['AIOPS_DATABASE_URL']['value'], 'sqlite:////data/aiops.db')
         self.assertEqual(env['AIOPS_LOG_DIR']['value'], '/logs/backend')
-        for key in ['AIOPS_JWT_SECRET','GROQ_API_KEY']:
+        for key in ['AIOPS_JWT_SECRET','WIRO_API_KEY']:
             self.assertEqual(env[key]['valueFrom']['secretKeyRef'], {'name':'aiops-backend-secrets','key':key})
         for c in [init,container]:
             self.assertTrue(c['securityContext']['readOnlyRootFilesystem'])

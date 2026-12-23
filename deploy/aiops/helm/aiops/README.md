@@ -30,10 +30,10 @@ Base images are pinned by digest; update those pins through your image-maintenan
 
 The chart references an existing Secret; it never renders credentials into Helm
 values or manifests. The Secret must contain `AIOPS_JWT_SECRET` (a strong random
-value of at least 32 bytes) and `GROQ_API_KEY`. Keep the same JWT secret across
+value of at least 32 bytes) and `WIRO_API_KEY`. Keep the same JWT secret across
 restarts/upgrades, unless intentionally invalidating existing access tokens.
 
-For a first local Kind deployment, read the Groq key from your private root
+For a first local Kind deployment, read the Wiro key from your private root
 `.env` and reuse its JWT key if configured; otherwise generate a fresh JWT key
 for the new Kubernetes Secret. Values pass through a private temporary file,
 not command-line arguments. Run this only for a new Secret; upgrades reuse it:
@@ -52,11 +52,11 @@ values = dotenv_values(".env")
 values["AIOPS_JWT_SECRET"] = values.get("AIOPS_JWT_SECRET") or secrets.token_urlsafe(48)
 if len(values["AIOPS_JWT_SECRET"].encode()) < 32:
     raise SystemExit("Configured JWT key must contain at least 32 bytes")
-for name in ("AIOPS_JWT_SECRET", "GROQ_API_KEY"):
+for name in ("AIOPS_JWT_SECRET", "WIRO_API_KEY"):
     value = values.get(name, "")
     if not value or "\n" in value or "\r" in value:
         raise SystemExit("Required private setting is missing or invalid")
-for name in ("AIOPS_JWT_SECRET", "GROQ_API_KEY"):
+for name in ("AIOPS_JWT_SECRET", "WIRO_API_KEY"):
     print(name + "=" + values[name])
 ' > "$secret_file"
 kubectl --context kind-sentinelops -n aiops-system create secret generic \

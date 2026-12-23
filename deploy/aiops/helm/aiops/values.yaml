@@ -4,7 +4,7 @@ image:
   tag: local
   pullPolicy: IfNotPresent
 imagePullSecrets: []
-# Existing Secret in the release namespace with AIOPS_JWT_SECRET and GROQ_API_KEY.
+# Existing Secret in the release namespace with AIOPS_JWT_SECRET and WIRO_API_KEY.
 existingSecret: aiops-backend-secrets
 serviceAccount:
   name: aiops-agent

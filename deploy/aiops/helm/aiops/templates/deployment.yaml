@@ -74,11 +74,11 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.existingSecret }}
                   key: AIOPS_JWT_SECRET
-            - name: GROQ_API_KEY
+            - name: WIRO_API_KEY
               valueFrom:
                 secretKeyRef:
                   name: {{ .Values.existingSecret }}
-                  key: GROQ_API_KEY
+                  key: WIRO_API_KEY
           securityContext: *containerSecurity
           volumeMounts: *mounts
           startupProbe:
