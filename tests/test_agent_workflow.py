@@ -58,6 +58,8 @@ class AgentWorkflowTests(unittest.TestCase):
             "get_metrics": "agent.tools.metrics.collect_resource_metrics",
         }
         stack = self.enterContext(ExitStack())
+        self.event_identity = stack.enter_context(patch("agent.tools.events.collect_pod_information",
+            return_value={"pod": {"namespace": "aiops", "name": "demo", "uid": "current"}}))
         self.collectors = {
             name: stack.enter_context(patch(path, return_value=self.evidence[name]))
             for name, path in collectors.items()
@@ -123,8 +125,14 @@ class AgentWorkflowTests(unittest.TestCase):
         self.collectors["list_pods"].assert_called_once_with("aiops")
         self.collectors["get_pod_info"].assert_called_once_with("aiops", "demo")
         self.collectors["get_logs"].assert_called_once_with("aiops", "demo", "app", tail_lines=100)
-        self.collectors["get_events"].assert_called_once_with("aiops", "demo")
+        self.collectors["get_events"].assert_called_once_with("aiops", "demo", pod_uid="current")
         self.collectors["get_metrics"].assert_called_once_with("aiops", "demo")
+
+    def test_events_do_not_fall_back_to_reused_pod_names(self):
+        self.event_identity.return_value["pod"].pop("uid")
+        message, _ = self.invoke_tool("get_events")
+        self.assertEqual(message.status, "error")
+        self.collectors["get_events"].assert_not_called()
 
     def test_parallel_calls_keep_each_namespace_and_pod(self):
         targets = [self.target, {"namespace": "other", "pod_name": "second"}]

@@ -225,6 +225,7 @@ class HttpEvidenceSecurityTests(MockProviderTests):
         report["logs"]["app"]["current"] = "DB_PASSWORD=demo-workload; upstream 10.0.0.42 timed out\n"
         report["events"] = [{"type": "Warning", "reason": "BackOff", "message": "email=demo@example.invalid"}]
         with patch("agent.tools.logs.collect_container_logs", return_value={"logs": report["logs"], "collection_errors": []}), \
+             patch("agent.tools.events.collect_pod_information", return_value={"pod": {"namespace": TARGET["namespace"], "name": TARGET["pod_name"], "uid": "current"}}), \
              patch("agent.tools.events.collect_kubernetes_events", return_value={"events": report["events"], "collection_errors": []}), \
              patch("backend.evidence.routes.collect_pod_evidence", return_value=report), \
              patch.dict(os.environ, {"LANGSMITH_TRACING": "true", "LANGCHAIN_TRACING_V2": "true"}), \
